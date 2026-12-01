@@ -14,7 +14,7 @@ import { PropertyLink } from '@/components/PropertyLink';
 import { PropertyWatermark } from '@/components/PropertyWatermark';
 import { JsonLd } from '@/components/JsonLd';
 import { getPropertyDetail, getPropertyDetailParams, getSiteSettings, phoneLink, SITE_URL } from '@/content';
-import { formatPrice, placeName } from '@/lib/format';
+import { condominiumName, formatPrice, placeName, propertyHeading } from '@/lib/format';
 import { listingsHref } from '@/lib/listings-url';
 import { propertyWhatsappLink } from '@/lib/property-whatsapp';
 import { propertyGraph } from '@/lib/seo/jsonld';
@@ -39,7 +39,7 @@ async function loadProperty(params: Params) {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const property = await loadProperty(params);
   const description = [`${property.title}, ${property.summary}`, formatPrice(property.price), `Código ${property.code}.`].join('. ').replace(/\.\./g, '.');
-  const title = `${property.type} em ${placeName(property)}`;
+  const title = propertyHeading(property);
   return {
     title: `${title} – ${formatPrice(property.price)}`,
     description,
@@ -137,7 +137,8 @@ export default async function PropertyPage({ params }: { params: Params }) {
       </div>
 
       <div className="mx-auto max-w-7xl px-4 pt-8 pb-5 md:px-8">
-        <h1 className="text-3xl leading-tight font-bold md:text-4xl">{property.title}</h1>
+        {/* The building name is what people search for, so it leads the heading when the listing has one. */}
+        <h1 className="text-3xl leading-tight font-bold md:text-4xl">{condominiumName(property) ? propertyHeading(property) : property.title}</h1>
         <p className="mt-1.5 text-slate">{property.summary}</p>
       </div>
 

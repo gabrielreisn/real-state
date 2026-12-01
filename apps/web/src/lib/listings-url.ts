@@ -82,3 +82,26 @@ export function listingsHeading(filters: PropertyFilters, count?: number) {
   if (count === undefined) return what.charAt(0).toUpperCase() + what.slice(1);
   return `${count} ${count === 1 && !filters.tipo ? 'imóvel' : subject} à venda em ${place}`;
 }
+
+/**
+ * Searches for one property type in one city or neighborhood ("Apartamentos à venda em Serra"), for the sitemap.
+ * A combination needs at least two listings, and fewer than its place has in total: otherwise it would only
+ * repeat the place's own page.
+ */
+export function typeInPlaceFilters(properties: Pick<PropertySummary, 'city' | 'neighborhood' | 'type'>[]): PropertyFilters[] {
+  const groups = new Map<string, { filters: PropertyFilters; total: number; types: Map<string, number> }>();
+  const add = (key: string, filters: PropertyFilters, type: string) => {
+    const group = groups.get(key) ?? { filters, total: 0, types: new Map() };
+    group.total++;
+    group.types.set(type, (group.types.get(type) ?? 0) + 1);
+    groups.set(key, group);
+  };
+  for (const { city, neighborhood, type } of properties) {
+    if (!city || !type) continue;
+    add(city, { cidade: city }, type);
+    if (neighborhood) add(`${city}|${neighborhood}`, { cidade: city, bairro: neighborhood }, type);
+  }
+  return [...groups.values()].flatMap(({ filters, total, types }) =>
+    [...types].filter(([, count]) => count >= 2 && count < total).map(([tipo]) => ({ ...filters, tipo })),
+  );
+}

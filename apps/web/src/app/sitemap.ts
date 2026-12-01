@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getNeighborhoods, getProperties, getSitemapEntries, SITE_URL } from '@/content';
-import { listingsHref } from '@/lib/listings-url';
+import { listingsHref, typeInPlaceFilters } from '@/lib/listings-url';
 
 export const revalidate = 3600;
 
@@ -20,6 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly' as const,
       priority: 0.7,
     })),
+    // One type in one place ("Sítios à venda em Muribeca, Serra") answers searches the place page alone does not.
+    ...typeInPlaceFilters(properties).map((filters) => ({ url: url(listingsHref(filters)), changeFrequency: 'weekly' as const, priority: 0.6 })),
     ...listings
       .filter((listing) => !listing.href.startsWith('http'))
       .map((listing) => ({ url: url(listing.href), lastModified: new Date(listing.updatedAt), changeFrequency: 'weekly' as const, priority: 0.8 })),
