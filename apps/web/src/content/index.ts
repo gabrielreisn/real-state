@@ -151,6 +151,15 @@ export const getNeighborhoods = cache(
     `),
 );
 
+/** The "Sobre o bairro" text, split into paragraphs; empty when the neighborhood has none. */
+export const getNeighborhoodDescription = cache(async (city: string, name: string) => {
+  const description = await sanityFetch<string | null>(`*[_type == "neighborhood" && city == $city && name == $name][0].description`, { city, name });
+  return (description ?? '')
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+});
+
 export const getSiteSettings = cache(async () => {
   const settings = await sanityFetch<(Omit<SiteSettings, 'logo'> & { logo: SanityImage }) | null>(
     `*[_id == "siteSettings"][0] {

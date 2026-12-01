@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { properties } from '@/test/properties';
-import { listingsHeading, listingsHref, parsePage, pluralType, resolveLocation, slugify } from './listings-url';
+import { listingsHeading, listingsHref, parsePage, pluralType, resolveLocation, slugify, typeInPlaceFilters } from './listings-url';
 
 describe('listingsHref', () => {
   it('puts the location in the path and the rest in the query', () => {
@@ -76,5 +76,30 @@ describe('combined searches', () => {
   it('names few places and counts many', () => {
     expect(listingsHeading({ locais: ['c|Serra', 'b|Vitória|Praia do Canto'] }, 4)).toBe('4 imóveis à venda em Serra e Praia do Canto');
     expect(listingsHeading({ locais: ['c|Serra', 'c|Vitória', 'c|Fundão'] }, 4)).toBe('4 imóveis à venda em 3 locais');
+  });
+});
+
+describe('typeInPlaceFilters', () => {
+  const listing = (city: string, neighborhood: string, type: string) => ({ city, neighborhood, type });
+
+  it('lists a type in a city or neighborhood when it has two or more listings there', () => {
+    const filters = typeInPlaceFilters([
+      listing('Serra', 'Muribeca', 'Sítio'),
+      listing('Serra', 'Muribeca', 'Sítio'),
+      listing('Serra', 'Muribeca', 'Terreno'),
+      listing('Serra', 'Jacaraípe', 'Casa'),
+    ]);
+    expect(filters).toEqual([
+      { cidade: 'Serra', tipo: 'Sítio' },
+      { cidade: 'Serra', bairro: 'Muribeca', tipo: 'Sítio' },
+    ]);
+  });
+
+  it('skips a type that is every listing in its place, since the place page already covers it', () => {
+    expect(typeInPlaceFilters([listing('Vitória', 'Fradinhos', 'Casa'), listing('Vitória', 'Fradinhos', 'Casa')])).toEqual([]);
+  });
+
+  it('builds indexable URLs', () => {
+    expect(listingsHref({ cidade: 'Serra', bairro: 'Muribeca', tipo: 'Sítio' })).toBe('/imoveis/serra/muribeca?tipo=S%C3%ADtio');
   });
 });

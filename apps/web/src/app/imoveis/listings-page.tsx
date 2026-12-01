@@ -8,8 +8,8 @@ import { Pagination } from '@/components/listings/Pagination';
 import { StickyFilters } from '@/components/listings/StickyFilters';
 import { PropertyCard } from '@/components/PropertyCard';
 import { JsonLd } from '@/components/JsonLd';
-import { getProperties, getSiteSettings, SITE_URL, whatsappLink } from '@/content';
-import { countRow, filterChips, filterProperties, isCombinedSearch, parseFilters, parseSort, removeFilter, searchOptions, sortProperties } from '@/lib/filters';
+import { getNeighborhoodDescription, getProperties, getSiteSettings, SITE_URL, whatsappLink } from '@/content';
+import { countRow, filterChips, filterProperties, hasActiveFilters, isCombinedSearch, parseFilters, parseSort, removeFilter, searchOptions, sortProperties } from '@/lib/filters';
 import { listingsHeading, listingsHref, PAGE_SIZE, parsePage, resolveLocation } from '@/lib/listings-url';
 import { listingsGraph } from '@/lib/seo/jsonld';
 import { openGraphDefaults } from '@/lib/seo/metadata';
@@ -71,6 +71,9 @@ export async function listingsMetadata(props: ListingsProps): Promise<Metadata> 
 
 export async function ListingsPage(props: ListingsProps) {
   const [{ properties, filters, sort, page, pageCount, results }, site] = await Promise.all([loadSearch(props), getSiteSettings()]);
+  // The neighborhood text belongs to its own page only, so filtered and later pages do not repeat it.
+  const { cidade, bairro, ...refinements } = filters;
+  const about = cidade && bairro && page === 1 && !hasActiveFilters(refinements) ? await getNeighborhoodDescription(cidade, bairro) : [];
   const options = searchOptions(properties);
   const chips = filterChips(filters);
   const visible = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -170,6 +173,19 @@ export async function ListingsPage(props: ListingsProps) {
             </a>
           </div>
         )}
+
+        {about.length > 0 ? (
+          <section aria-labelledby="sobre-bairro-titulo" className="mt-20 max-w-3xl border-t border-line pt-10">
+            <h2 id="sobre-bairro-titulo" className="text-2xl font-bold">
+              Sobre {bairro}, {cidade}
+            </h2>
+            <div className="mt-4 space-y-4 text-lg leading-relaxed text-slate">
+              {about.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {nearby.length > 0 || !filters.cidade ? (
           <section aria-labelledby="explorar-titulo" className="mt-20 border-t border-line pt-10">
