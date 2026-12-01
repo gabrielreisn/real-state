@@ -23,8 +23,8 @@ import { ogPhoto, ogPhotoImage } from '@/lib/seo/og';
 
 type Params = Promise<{ id: string; slug: string }>;
 
-// Prerendered at build, refreshed every minute; listings published later render on first visit.
-export const revalidate = 60;
+// Refreshed when content is published (see app/api/revalidate); the daily refresh is only a safety net.
+export const revalidate = 86400;
 export const generateStaticParams = getPropertyDetailParams;
 
 async function loadProperty(params: Params) {

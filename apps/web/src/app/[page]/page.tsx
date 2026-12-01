@@ -9,8 +9,8 @@ import { openGraphDefaults } from '@/lib/seo/metadata';
 
 type Params = Promise<{ page: string }>;
 
-// Prerendered at build, refreshed every minute; pages added in Sanity later render on first visit.
-export const revalidate = 60;
+// Refreshed when content is published (see app/api/revalidate); the daily refresh is only a safety net.
+export const revalidate = 86400;
 export const generateStaticParams = getPageSlugs;
 
 async function loadPage(params: Params) {

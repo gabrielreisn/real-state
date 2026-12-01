@@ -1,5 +1,6 @@
 import { defineLive } from 'next-sanity/live';
 import { client, readToken } from './client';
+import { CONTENT_TAG } from './tags';
 
 /**
  * Visitors get published content, cached until Sanity reports a change: <SanityLive /> in the
@@ -25,6 +26,6 @@ type FetchOptions = {
 };
 
 export async function sanityFetch<T>(query: string, params: Record<string, unknown> = {}, { published = false }: FetchOptions = {}) {
-  const { data } = await live.sanityFetch(published ? { query, params, perspective: 'published', stega: false } : { query, params });
+  const { data } = await live.sanityFetch(published ? { query, params, perspective: 'published', stega: false, tags: [CONTENT_TAG] } : { query, params, tags: [CONTENT_TAG] });
   return data as T;
 }
