@@ -1,3 +1,5 @@
+import type { PortableTextBlock } from '@portabletext/react';
+
 export type Image = {
   key?: string;
   kind?: 'image';
@@ -64,19 +66,10 @@ export type PropertyDetail = PropertySummary & {
   condoFee?: number;
   iptu?: number;
   gallery: GalleryMedia[];
-  description: {
-    /** Free text, one paragraph per blank line. Imported listings only have this. */
-    body: string;
-    headline: string;
-    intro: string;
-    highlights: string[];
-    condominiumTitle: string;
-    condominiumItems: string[];
-    whyTitle: string;
-    whyText: string;
-    closing: string[];
-    disclaimers: string[];
-  };
+  /** The "Descrição do Imóvel" section: Portable Text (paragraphs, h3 subtitles, lists, bold, italic). */
+  description: PortableTextBlock[];
+  /** Small-print notices after the description, one per line in Studio. */
+  notes: string[];
   features: FeatureGroup[];
   similar: PropertySummary[];
 };

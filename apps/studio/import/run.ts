@@ -15,6 +15,7 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createClient, type SanityClient } from '@sanity/client';
+import { blocksFromText, notesFromList } from '../lib/description-blocks.ts';
 import { type ParsedListing, parseListing } from './parse.ts';
 
 const CACHE = path.join(import.meta.dirname, '.cache');
@@ -274,7 +275,8 @@ async function writeListings(listings: Listing[]) {
           coverImage: photos[0] ? image(photos[0], 0) : undefined,
           gallery: photos.length ? photos.map((url, index) => image(url, index, `photo-${index + 1}`)) : undefined,
           excerpt: listing.excerpt,
-          description: listing.body || listing.disclaimers.length ? { body: listing.body, disclaimers: listing.disclaimers } : undefined,
+          body: listing.body ? blocksFromText(listing.body) : undefined,
+          notes: listing.disclaimers.length ? notesFromList(listing.disclaimers) : undefined,
           featureGroups: listing.featureGroups.length
             ? listing.featureGroups.map((group, index) => ({ _type: 'featureGroup', _key: `group-${index + 1}`, ...group }))
             : undefined,
