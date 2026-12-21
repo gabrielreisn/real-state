@@ -1,7 +1,13 @@
-import { defineArrayMember, defineField, defineType } from 'sanity';
+import { defineArrayMember, defineField, defineType, getPublishedId } from 'sanity';
 import { AutoImageDescriptionInput } from '../components/AutoImageDescriptionInput';
+import { CepInput } from '../components/CepInput';
+import { CodeInput } from '../components/CodeInput';
 import { CurrencyInput } from '../components/CurrencyInput';
+import { PropertySlugInput } from '../components/PropertySlugInput';
 import { VideoInput } from '../components/VideoInput';
+import { codeConflicts, nextPropertyCode, STUDIO_API_VERSION } from '../lib/property-code';
+import { propertySlugSource, SLUG_MAX_LENGTH, SLUG_PATTERN } from '../lib/property-slug';
+import { propertyBody } from './property-body';
 import { slugify } from './slug';
 
 const count = (name: string, title: string) =>
@@ -34,22 +40,31 @@ export const property = defineType({
       group: ['main', 'specs', 'media', 'content'],
       description: 'Desative e publique para ocultar o imóvel do site e impedir sua indexação pelos buscadores.',
     }),
-    defineField({ name: 'code', title: 'Código', type: 'string', group: 'main', validation: (r) => r.required() }),
     defineField({
-      name: 'title',
-      title: 'Título da página',
-      description: 'Ex.: Apartamento para Venda, Vila Velha / ES',
+      name: 'code',
+      title: 'Código',
+      description: 'Preenchido com o próximo número após o último imóvel publicado. Faz parte do endereço da página (/imovel/<código>/…), então evite mudar depois de publicar.',
       type: 'string',
       group: 'main',
-    }),
-    defineField({
-      name: 'slug',
-      title: 'Slug',
-      type: 'slug',
-      group: 'main',
-      description: 'Gerado a partir do título. Use apenas letras, números e hífens.',
-      options: { source: 'title', slugify },
-      validation: (r) => r.required(),
+      components: { input: CodeInput },
+      initialValue: async (_params, { getClient }) => nextPropertyCode(getClient({ apiVersion: STUDIO_API_VERSION })),
+      validation: (r) => [
+        r.required().custom(async (code, context) => {
+          if (!code) return true;
+          if (!/^\d+$/.test(code)) return 'Use apenas números.';
+          const id = context.document?._id;
+          if (!id) return true;
+          const client = context.getClient({ apiVersion: STUDIO_API_VERSION });
+          const conflicts = await codeConflicts(client, code, getPublishedId(id));
+          return conflicts.published ? `Um imóvel publicado já usa o código ${code}. Próximo livre: ${await nextPropertyCode(client)}.` : true;
+        }),
+        r.custom(async (code, context) => {
+          const id = context.document?._id;
+          if (!code || !id) return true;
+          const conflicts = await codeConflicts(context.getClient({ apiVersion: STUDIO_API_VERSION }), code, getPublishedId(id));
+          return conflicts.draft ? `Outro rascunho também usa o código ${code}. O que for publicado depois precisa de outro código.` : true;
+        }).warning(),
+      ],
     }),
     defineField({
       name: 'type',
@@ -80,8 +95,34 @@ export const property = defineType({
       type: 'number',
       group: 'main',
       components: { input: CurrencyInput },
-      validation: (r) => r.min(0),
+      validation: (r) => [r.min(0), r.max(200_000_000).warning('Valor acima de R$ 200 milhões. Confira os números.')],
     }),
+    defineField({
+      name: 'condoFee',
+      title: 'Condomínio (por mês)',
+      type: 'number',
+      group: 'main',
+      components: { input: CurrencyInput },
+      validation: (r) => [r.min(0), r.max(100_000).warning('Condomínio acima de R$ 100 mil por mês. Confira os números.')],
+    }),
+    defineField({
+      name: 'iptu',
+      title: 'IPTU',
+      type: 'number',
+      group: 'main',
+      components: { input: CurrencyInput },
+      validation: (r) => [r.min(0), r.max(1_000_000).warning('IPTU acima de R$ 1 milhão. Confira os números.')],
+    }),
+    defineField({
+      name: 'cep',
+      title: 'CEP',
+      description: 'Preenche o endereço e o bairro automaticamente. Também posiciona o mapa na página do imóvel.',
+      type: 'string',
+      group: 'main',
+      components: { input: CepInput },
+      validation: (r) => r.custom((cep) => (!cep || /^\d{5}-\d{3}$/.test(cep) ? true : 'Informe os 8 números do CEP, ex.: 29101-010.')),
+    }),
+    defineField({ name: 'address', title: 'Endereço', description: 'Rua e número, ex.: Rua Neves Armond, 210.', type: 'string', group: 'main' }),
     defineField({
       name: 'neighborhood',
       title: 'Bairro',
@@ -99,19 +140,33 @@ export const property = defineType({
       group: 'main',
       hidden: ({ document }) => Boolean(document?.neighborhood),
     }),
-    defineField({ name: 'address', title: 'Endereço', type: 'string', group: 'main' }),
+    defineField({ name: 'condominium', title: 'Condomínio', description: 'Nome do edifício ou condomínio, se houver.', type: 'string', group: 'main' }),
+    defineField({ name: 'inCondominium', title: 'Em condomínio', type: 'boolean', group: 'main' }),
     defineField({
-      name: 'cep',
-      title: 'CEP',
-      description: 'Posiciona o mapa na página do imóvel. Sem CEP, o mapa usa o endereço ou o bairro.',
+      name: 'title',
+      title: 'Título da página',
+      description: 'Opcional. Sem título, a página usa "<Tipo> para Venda, <Cidade> / <UF>".',
       type: 'string',
       group: 'main',
-      validation: (r) => r.regex(/^\d{5}-?\d{3}$/),
     }),
-    defineField({ name: 'condominium', title: 'Condomínio', type: 'string', group: 'main' }),
-    defineField({ name: 'inCondominium', title: 'Em condomínio', type: 'boolean', group: 'main' }),
-    defineField({ name: 'condoFee', title: 'Condomínio (R$/mês)', type: 'number', group: 'main', validation: (r) => r.min(0) }),
-    defineField({ name: 'iptu', title: 'IPTU (R$)', type: 'number', group: 'main', validation: (r) => r.min(0) }),
+    defineField({
+      name: 'slug',
+      title: 'Slug',
+      type: 'slug',
+      group: 'main',
+      description: 'Final do endereço da página. Gerado automaticamente a partir do tipo, dos quartos e do bairro até a primeira publicação. Endereços antigos redirecionam para o novo.',
+      components: { input: PropertySlugInput },
+      // The code is in the URL too (/imovel/<code>/<slug>), so two listings may share a slug.
+      options: { source: propertySlugSource, slugify, maxLength: SLUG_MAX_LENGTH, isUnique: () => true },
+      validation: (r) =>
+        r.required().custom((slug) => {
+          const current = slug?.current ?? '';
+          if (!current) return 'Preencha o tipo e o bairro para gerar o slug, ou escreva um.';
+          if (current.length > SLUG_MAX_LENGTH) return `Use no máximo ${SLUG_MAX_LENGTH} caracteres.`;
+          if (!SLUG_PATTERN.test(current)) return `Use apenas letras minúsculas sem acento, números e hífens. Sugestão: "${slugify(current)}".`;
+          return true;
+        }),
+    }),
 
     defineField({ name: 'area', title: 'Área útil (m²)', type: 'number', group: 'specs', validation: (r) => r.min(0) }),
     defineField({ name: 'builtArea', title: 'Área construída (m²)', type: 'number', group: 'specs', validation: (r) => r.min(0) }),
@@ -152,35 +207,57 @@ export const property = defineType({
       })],
     }),
 
-    defineField({ name: 'excerpt', title: 'Chamada', description: 'Texto curto dos destaques.', type: 'text', rows: 3, group: 'content', validation: (r) => r.max(220) }),
-    defineField({ name: 'summary', title: 'Resumo da ficha', description: 'Linha abaixo do título da página.', type: 'text', rows: 2, group: 'content' }),
+    defineField({
+      name: 'excerpt',
+      title: 'Chamada',
+      description: 'Uma ou duas frases para os cartões da listagem e os destaques da página inicial.',
+      type: 'text',
+      rows: 3,
+      group: 'content',
+      validation: (r) => r.max(220),
+    }),
+    defineField({
+      name: 'summary',
+      title: 'Resumo da ficha',
+      description: 'Linha logo abaixo do título na página do imóvel. Ex.: 3 dormitórios, sendo 1 suíte, 2 vagas, área útil 120 m².',
+      type: 'text',
+      rows: 2,
+      group: 'content',
+    }),
+    propertyBody,
+    defineField({
+      name: 'notes',
+      title: 'Avisos',
+      description: 'Letra pequena no fim da descrição, um aviso por linha. Ex.: O valor pode ser alterado sem aviso prévio.',
+      type: 'text',
+      rows: 3,
+      group: 'content',
+    }),
+    // The old structured description, replaced by `body` and `notes`. Hidden and kept only until
+    // `scripts/migrate-description.ts --unset-legacy` has run on both datasets; then delete it.
     defineField({
       name: 'description',
-      title: 'Descrição',
+      title: 'Descrição (formato antigo)',
       type: 'object',
-      group: 'content',
+      hidden: true,
+      readOnly: true,
       fields: [
-        defineField({
-          name: 'body',
-          title: 'Texto',
-          description: 'Descrição livre, um parágrafo por linha. Os campos abaixo são opcionais e estruturam a página quando preenchidos.',
-          type: 'text',
-          rows: 12,
-        }),
-        defineField({ name: 'headline', title: 'Chamada', type: 'string' }),
-        defineField({ name: 'intro', title: 'Introdução', type: 'text', rows: 2 }),
-        defineField({ name: 'highlights', title: 'Destaques do imóvel', type: 'array', of: [defineArrayMember({ type: 'string' })] }),
-        defineField({ name: 'condominiumTitle', title: 'Título do condomínio', type: 'string' }),
-        defineField({ name: 'condominiumItems', title: 'Itens do condomínio', type: 'array', of: [defineArrayMember({ type: 'string' })] }),
-        defineField({ name: 'whyTitle', title: 'Título do argumento', type: 'string' }),
-        defineField({ name: 'whyText', title: 'Argumento', type: 'text', rows: 3 }),
-        defineField({ name: 'closing', title: 'Parágrafos finais', type: 'array', of: [defineArrayMember({ type: 'text', rows: 2 })] }),
-        defineField({ name: 'disclaimers', title: 'Avisos', type: 'array', of: [defineArrayMember({ type: 'text', rows: 2 })] }),
+        defineField({ name: 'body', type: 'text' }),
+        defineField({ name: 'headline', type: 'string' }),
+        defineField({ name: 'intro', type: 'text' }),
+        defineField({ name: 'highlights', type: 'array', of: [defineArrayMember({ type: 'string' })] }),
+        defineField({ name: 'condominiumTitle', type: 'string' }),
+        defineField({ name: 'condominiumItems', type: 'array', of: [defineArrayMember({ type: 'string' })] }),
+        defineField({ name: 'whyTitle', type: 'string' }),
+        defineField({ name: 'whyText', type: 'text' }),
+        defineField({ name: 'closing', type: 'array', of: [defineArrayMember({ type: 'text' })] }),
+        defineField({ name: 'disclaimers', type: 'array', of: [defineArrayMember({ type: 'text' })] }),
       ],
     }),
     defineField({
       name: 'featureGroups',
       title: 'Características',
+      description: 'Itens em grupos, exibidos como lista na página. Ex.: grupo "Lazer" com Piscina, Academia.',
       type: 'array',
       group: 'content',
       of: [
@@ -198,6 +275,7 @@ export const property = defineType({
     defineField({
       name: 'similar',
       title: 'Imóveis semelhantes',
+      description: 'Até 6. Sem escolha, a página mostra outros imóveis do mesmo bairro.',
       type: 'array',
       group: 'content',
       of: [defineArrayMember({ type: 'reference', to: [{ type: 'property' }] })],
@@ -207,6 +285,6 @@ export const property = defineType({
   orderings: [{ title: 'Mais recentes', name: 'codeDesc', by: [{ field: 'code', direction: 'desc' }] }],
   preview: {
     select: { type: 'type', neighborhood: 'neighborhood.name', city: 'city', code: 'code', media: 'coverImage', available: 'available' },
-    prepare: ({ type, neighborhood, city, code, media, available }) => ({ title: `${type ?? 'Imóvel'} em ${neighborhood ?? city ?? '—'}`, subtitle: `${available === false ? 'Indisponível' : 'Disponível'} · Cód. ${code}`, media }),
+    prepare: ({ type, neighborhood, city, code, media, available }) => ({ title: `${type ?? 'Imóvel'} em ${neighborhood ?? city ?? '—'}`, subtitle: `${available === false ? 'Indisponível' : 'Disponível'} · ${code ? `Cód. ${code}` : 'Sem código'}`, media }),
   },
 });

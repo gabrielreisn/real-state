@@ -184,7 +184,8 @@ type RawDetail = RawSummary & {
   iptu: number | null;
   rawArea: number | null;
   gallery: (RawGalleryMedia | null)[] | null;
-  description: Partial<Record<keyof PropertyDetail['description'], string | string[] | null>> | null;
+  body: PropertyDetail['description'] | null;
+  notes: string | null;
   features: FeatureGroup[] | null;
   similar: (RawSummary | null)[] | null;
 };
@@ -204,7 +205,17 @@ export const getPropertyDetail = cache(async (id: string): Promise<PropertyDetai
       iptu,
       "rawArea": area,
       "gallery": gallery[] ${GALLERY_PROJECTION},
-      description,
+      // Links to other listings resolve to their current URL; unlisted ones lose the link.
+      "body": body[]{
+        ...,
+        markDefs[]{
+          ...,
+          _type == "propertyLink" => {
+            "href": select(property->available != false && defined(property->slug.current) => "/imovel/" + property->code + "/" + property->slug.current)
+          }
+        }
+      },
+      notes,
       "features": featureGroups[] { title, "items": coalesce(items, []) },
       // Hand-picked when set; otherwise other listings in the same neighborhood.
       "similar": select(
@@ -217,9 +228,6 @@ export const getPropertyDetail = cache(async (id: string): Promise<PropertyDetai
   if (!raw) return null;
 
   const summary = toSummary(raw);
-  const text = (value: string | string[] | null | undefined) => (typeof value === 'string' ? value : '');
-  const list = (value: string | string[] | null | undefined) => (Array.isArray(value) ? value : []);
-  const description = raw.description ?? {};
   const watermark = toImage(raw.watermark)?.src;
   const gallery = (raw.gallery ?? []).map((media) => toGalleryMedia(media, watermark)).filter((media) => media !== null);
 
@@ -239,18 +247,8 @@ export const getPropertyDetail = cache(async (id: string): Promise<PropertyDetai
     condoFee: optional(raw.condoFee),
     iptu: optional(raw.iptu),
     gallery: gallery.length > 0 ? gallery : [summary.image],
-    description: {
-      body: text(description.body),
-      headline: text(description.headline),
-      intro: text(description.intro),
-      highlights: list(description.highlights),
-      condominiumTitle: text(description.condominiumTitle),
-      condominiumItems: list(description.condominiumItems),
-      whyTitle: text(description.whyTitle),
-      whyText: text(description.whyText),
-      closing: list(description.closing),
-      disclaimers: list(description.disclaimers),
-    },
+    description: raw.body ?? [],
+    notes: (raw.notes ?? '').split('\n').map((line) => line.trim()).filter(Boolean),
     features: raw.features ?? [],
     similar: summaries(raw.similar),
   };

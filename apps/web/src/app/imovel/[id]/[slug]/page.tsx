@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Fragment } from 'react';
 import type { IconType } from 'react-icons';
-import { FaArrowsLeftRight, FaBath, FaBed, FaCar, FaCheck, FaChevronRight, FaShower, FaWhatsapp } from 'react-icons/fa6';
+import { FaArrowsLeftRight, FaBath, FaBed, FaCar, FaChevronRight, FaShower, FaWhatsapp } from 'react-icons/fa6';
 import { Gallery } from '@/components/property/Gallery';
 import { LeadForm } from '@/components/property/LeadForm';
+import { PropertyDescription } from '@/components/property/PropertyDescription';
 import { PropertyMap } from '@/components/property/PropertyMap';
 import { TrackView } from '@/components/property/TrackView';
 import { WhatsAppQr } from '@/components/property/WhatsAppQr';
@@ -71,26 +72,12 @@ function FactRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
-function CheckList({ items, columns = 2 }: { items: string[]; columns?: 2 | 3 }) {
-  return (
-    <ul className={`mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2 ${columns === 3 ? 'lg:grid-cols-3' : ''}`}>
-      {items.map((item) => (
-        <li key={item} className="flex items-start gap-2.5">
-          <FaCheck aria-hidden className="mt-1 shrink-0 text-sm text-brand" />
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export default async function PropertyPage({ params }: { params: Params }) {
   const [property, site] = await Promise.all([loadProperty(params), getSiteSettings()]);
   const baseUrl = SITE_URL;
   // Before the custom-domain cutover, shared links still open this Vercel site's property page.
   const contactSiteUrl = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : SITE_URL);
   const whatsappHref = propertyWhatsappLink(site.whatsapp, property, contactSiteUrl);
-  const { description } = property;
   const wholePrice = formatPrice(property.price);
   const currency = (value: number) => formatPrice(value);
   const stats = [
@@ -115,9 +102,6 @@ export default async function PropertyPage({ params }: { params: Params }) {
     ['Em Condomínio', property.inCondominium === undefined ? undefined : property.inCondominium ? 'Sim' : 'Não'],
     ['Sala', property.livingRooms || undefined],
   ];
-  // Hand-written listings use the structured fields; imported ones have free text in `body`.
-  const structured = Boolean(description.headline || description.highlights.length || description.whyText);
-  const bodyParagraphs = description.body.split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
   const breadcrumbs = [
     { label: 'Inicial', href: '/' },
@@ -183,51 +167,7 @@ export default async function PropertyPage({ params }: { params: Params }) {
               <h2 id="descricao-titulo" className="border-b-2 border-brand pb-2 text-2xl font-bold">
                 Descrição do Imóvel
               </h2>
-              {structured ? (
-                <>
-                  {description.headline ? <p className="mt-4 text-lg font-medium">{description.headline}</p> : null}
-                  {description.intro ? <p className="mt-2">{description.intro}</p> : null}
-                  {description.highlights.length > 0 ? (
-                    <>
-                      <h3 className="mt-7 text-xl font-bold">Destaques do Imóvel</h3>
-                      <CheckList items={description.highlights} />
-                    </>
-                  ) : null}
-                  {description.condominiumItems.length > 0 ? (
-                    <>
-                      <h3 className="mt-7 text-xl font-bold">{description.condominiumTitle || 'Condomínio'}</h3>
-                      <CheckList items={description.condominiumItems} />
-                    </>
-                  ) : null}
-                  {description.whyText ? (
-                    <>
-                      {description.whyTitle ? <h3 className="mt-7 text-xl font-bold">{description.whyTitle}</h3> : null}
-                      <p className="mt-3">{description.whyText}</p>
-                    </>
-                  ) : null}
-                  {description.closing.map((paragraph) => (
-                    <p key={paragraph} className="mt-4">
-                      {paragraph}
-                    </p>
-                  ))}
-                </>
-              ) : (
-                <div className="mt-4 max-w-prose space-y-4">
-                  {bodyParagraphs.map((paragraph, index) => (
-                    <p key={index} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              )}
-
-              {description.disclaimers.length > 0 ? (
-                <div className="mt-6 space-y-2 border-l-2 border-line pl-4 text-sm text-slate">
-                  {description.disclaimers.map((disclaimer) => (
-                    <p key={disclaimer}>{disclaimer}</p>
-                  ))}
-                </div>
-              ) : null}
+              <PropertyDescription blocks={property.description} notes={property.notes} />
             </section>
 
             <a

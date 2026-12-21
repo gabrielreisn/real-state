@@ -2,6 +2,7 @@
  * schema.org structured data. Every page carries the site-wide graph (the business, Alex and the
  * website, linked by @id) and adds its own nodes that point back to it.
  */
+import { toPlainText } from '@portabletext/react';
 import { placeName } from '@/lib/format';
 import type { Neighborhood, Page, PropertyDetail, PropertySummary, SiteSettings } from '@/content/types';
 import { formatPriceShort } from '@/lib/format';
@@ -166,7 +167,7 @@ export function propertyGraph({
   const isAccommodation = type !== 'Place';
   const amenities = property.features.flatMap((group) => group.items);
   const images = property.gallery.filter((media) => media.kind !== 'video').slice(0, 10).map((image) => image.src);
-  const description = property.excerpt || property.summary || property.description.body.slice(0, 300);
+  const description = property.excerpt || property.summary || toPlainText(property.description).slice(0, 300);
 
   const place: Node = {
     '@type': type,
