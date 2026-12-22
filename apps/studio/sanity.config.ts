@@ -40,7 +40,7 @@ function workspace({ dataset, title, subtitle, previewUrl }: { dataset: string; 
       types: schemaTypes,
       // Keep the singleton out of "create new document" menus.
       // The singleton and website submissions are never created from inside Studio.
-      templates: (templates) => templates.filter(({ schemaType }) => !['siteSettings', 'propertySubmission'].includes(schemaType)),
+      templates: (templates) => templates.filter(({ schemaType }) => !['siteSettings', 'propertySubmission', 'propertyTypeList'].includes(schemaType)),
     },
     document: {
       actions: (actions, { schemaType }) => {
