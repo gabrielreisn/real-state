@@ -3,6 +3,7 @@ import { AutoImageDescriptionInput } from '../components/AutoImageDescriptionInp
 import { CepInput } from '../components/CepInput';
 import { CodeInput } from '../components/CodeInput';
 import { CurrencyInput } from '../components/CurrencyInput';
+import { GalleryInput } from '../components/GalleryInput';
 import { PropertySlugInput } from '../components/PropertySlugInput';
 import { PropertyTypeInput } from '../components/PropertyTypeInput';
 import { VideoInput } from '../components/VideoInput';
@@ -178,20 +179,23 @@ export const property = defineType({
     defineField({
       name: 'coverImage',
       title: 'Foto de capa',
-      description: 'Usada nos cartões e nos destaques.',
+      description: 'Usada nos cartões e nos destaques. Segue a primeira foto da galeria até você enviar ou escolher outra aqui.',
       type: 'image',
       group: 'media',
       options: { hotspot: true },
       fields: [
         defineField({ name: 'alt', title: 'Descrição da foto', type: 'string', components: { input: AutoImageDescriptionInput }, validation: (r) => r.required() }),
         defineField({ name: 'watermark', title: 'Aplicar marca d’água', type: 'boolean', initialValue: false }),
+        // The gallery photo this cover was copied from. While the cover still shows that photo, it follows the gallery.
+        defineField({ name: 'galleryAsset', type: 'string', hidden: true }),
       ],
       validation: (r) => r.required(),
     }),
     // Do not give this member a custom name: existing imported photos have `_type: "image"`.
     defineField({
       name: 'gallery', title: 'Galeria', type: 'array', group: 'media',
-      description: 'Fotos e vídeos na ordem em que aparecem no carrossel. Arraste para reorganizar.',
+      description: 'Fotos e vídeos na ordem em que aparecem no carrossel. Envie vários de uma vez e arraste para reorganizar.',
+      components: { input: GalleryInput },
       of: [imageWithAlt('Foto'), defineArrayMember({
         type: 'file', name: 'galleryVideo', title: 'Vídeo',
         options: { accept: 'video/mp4,video/webm' },

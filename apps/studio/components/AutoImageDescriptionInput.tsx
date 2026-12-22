@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { set, useFormValue, type StringInputProps } from 'sanity';
 
-const generatedDescription = ({ title, type, code }: { title?: string; type?: string; code?: string }) => {
+export const generatedDescription = ({ title, type, code }: { title?: string; type?: string; code?: string }) => {
   const subject = title || (type ? `${type} à venda` : 'Imóvel à venda');
   return `Foto de ${subject}${code ? ` — código ${code}` : ''}.`;
 };
