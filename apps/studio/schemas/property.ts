@@ -4,9 +4,11 @@ import { CepInput } from '../components/CepInput';
 import { CodeInput } from '../components/CodeInput';
 import { CurrencyInput } from '../components/CurrencyInput';
 import { PropertySlugInput } from '../components/PropertySlugInput';
+import { PropertyTypeInput } from '../components/PropertyTypeInput';
 import { VideoInput } from '../components/VideoInput';
 import { codeConflicts, nextPropertyCode, STUDIO_API_VERSION } from '../lib/property-code';
 import { propertySlugSource, SLUG_MAX_LENGTH, SLUG_PATTERN } from '../lib/property-slug';
+import { PROPERTY_TYPE_MAX_LENGTH } from '../lib/property-type';
 import { propertyBody } from './property-body';
 import { slugify } from './slug';
 
@@ -71,13 +73,9 @@ export const property = defineType({
       title: 'Tipo',
       type: 'string',
       group: 'main',
-      options: {
-        list: [
-          'Apartamento', 'Casa', 'Casa Comercial', 'Casa em Condomínio', 'Chácara', 'Cobertura', 'Comercial', 'Fazenda',
-          'Galpão', 'Loja Comercial', 'Residencial e Comercial', 'Sala Comercial', 'Sítio', 'Sobrado', 'Terreno', 'Terreno Comercial',
-        ],
-      },
-      validation: (r) => r.required(),
+      description: 'Escolha um tipo da lista ou digite um novo para adicioná-lo.',
+      components: { input: PropertyTypeInput },
+      validation: (r) => r.required().max(PROPERTY_TYPE_MAX_LENGTH),
     }),
     defineField({
       name: 'purpose',

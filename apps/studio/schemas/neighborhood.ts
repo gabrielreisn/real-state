@@ -1,4 +1,7 @@
-import { defineField, defineType } from 'sanity';
+import { defineField, defineType, type PreviewProps } from 'sanity';
+
+// Neighborhoods have no image; `icon: false` drops the empty placeholder square so only the name and city show.
+const TextOnlyPreview = (props: PreviewProps) => props.renderDefault({ ...props, icon: false } as PreviewProps);
 
 export const neighborhood = defineType({
   name: 'neighborhood',
@@ -24,4 +27,5 @@ export const neighborhood = defineType({
     }),
   ],
   preview: { select: { title: 'name', subtitle: 'city' } },
+  components: { preview: TextOnlyPreview },
 });

@@ -1,0 +1,5 @@
+# Untracked local files copied into every new git worktree (same syntax as .gitignore).
+# Keeps secrets like .env out of git while each worktree still gets them.
+.env
+.env.*
+!.env.example
